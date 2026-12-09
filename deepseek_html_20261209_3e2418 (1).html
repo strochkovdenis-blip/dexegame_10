@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DEXEGAME v0.10 — Неоновый Прорыв</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Montserrat:wght@500;700&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: #03050c;
+    color: #f8fafc;
+    font-family: 'Montserrat', sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* HUD */
+  #hud {
+    position: fixed; top: 14px; left: 16px; right: 16px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 10;
+  }
+  .hud-left, .hud-right { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .pill {
+    background: rgba(10, 16, 34, 0.78); border: 1px solid rgba(0, 240, 255, 0.3);
+    backdrop-filter: blur(8px); padding: 7px 14px; border-radius: 12px;
+    font-family: 'Orbitron', sans-serif; font-size: 14px; font-weight: 700;
+    display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+  }
+  .cyan { color: #00f0ff; }
+  .gold { color: #ffbe0b; }
+  .pink { color: #f72585; }
+
+  .icon-btn {
+    pointer-events: auto; background: rgba(10, 16, 34, 0.85); border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff; width: 40px; height: 40px; border-radius: 12px; font-size: 17px; cursor: pointer; transition: 0.2s;
+  }
+  .icon-btn:hover { border-color: #00f0ff; transform: scale(1.06); }
+
+  /* Boss Bar */
+  #bossBar {
+    position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+    width: 300px; text-align: center; z-index: 10; display: none;
+  }
+  #bossBar.active { display: block; animation: fadeIn 0.3s; }
+  .boss-name { font-family: 'Orbitron'; color: #f72585; font-size: 14px; font-weight: 900; margin-bottom: 4px; text-shadow: 0 0 10px #f72585; }
+  .boss-hp-bg { width: 100%; height: 10px; background: rgba(255,255,255,0.2); border-radius: 5px; border: 1px solid #f72585; overflow: hidden; }
+  .boss-hp-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #f72585, #ffbe0b); transition: width 0.2s; }
+
+  /* Dash Bar */
+  #dashBar {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    width: 160px; height: 8px; background: rgba(10, 16, 34, 0.85);
+    border: 1px solid rgba(0, 240, 255, 0.4); border-radius: 6px; overflow: hidden; z-index: 10; opacity: 0; transition: opacity 0.3s;
+  }
+  #dashBar.active { opacity: 1; }
+  #dashFill { height: 100%; background: linear-gradient(90deg, #00f0ff, #3a86ff); width: 100%; }
+
+  /* Overlays */
+  .overlay {
+    position: fixed; inset: 0; background: radial-gradient(circle at center, rgba(12, 20, 44, 0.9), rgba(3, 5, 12, 0.98));
+    backdrop-filter: blur(7px); display: flex; flex-direction: column; justify-content: center; align-items: center;
+    z-index: 20; padding: 20px; text-align: center; animation: fadeIn 0.3s;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .hidden { display: none !important; }
+
+  .logo {
+    font-family: 'Orbitron', sans-serif; font-size: clamp(38px, 6.5vw, 68px); font-weight: 900; letter-spacing: 5px;
+    background: linear-gradient(90deg, #00f0ff, #4cc9f0, #f72585);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 22px rgba(0, 240, 255, 0.4));
+  }
+  .sub { font-size: 13px; color: #94a3b8; letter-spacing: 2px; text-transform: uppercase; margin: 6px 0 22px; }
+
+  .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; width: 100%; max-width: 780px; margin-bottom: 22px; }
+  .mode-card {
+    background: rgba(16, 24, 48, 0.85); border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 14px; padding: 14px; cursor: pointer; text-align: left; transition: 0.2s;
+  }
+  .mode-card:hover { transform: translateY(-3px); border-color: rgba(0, 240, 255, 0.5); }
+  .mode-card.active { border-color: #00f0ff; background: rgba(0, 240, 255, 0.12); box-shadow: 0 0 20px rgba(0, 240, 255, 0.2); }
+  .mode-title { font-family: 'Orbitron', sans-serif; font-size: 15px; font-weight: 800; margin-bottom: 4px; }
+  .mode-info { font-size: 12px; color: #cbd5e1; margin-bottom: 8px; }
+  .mode-rec { font-size: 11px; color: #ffbe0b; font-weight: 700; }
+
+  .btn-row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  .btn-main {
+    font-family: 'Orbitron', sans-serif; font-size: 17px; font-weight: 800; letter-spacing: 1.5px;
+    padding: 14px 36px; border-radius: 13px; border: none; background: linear-gradient(135deg, #00f0ff, #3a86ff);
+    color: #030712; cursor: pointer; box-shadow: 0 0 25px rgba(0, 240, 255, 0.45); transition: 0.2s;
+  }
+  .btn-main:hover { transform: scale(1.05); box-shadow: 0 0 35px rgba(0, 240, 255, 0.75); }
+  .btn-sec {
+    font-family: 'Orbitron', sans-serif; font-size: 15px; font-weight: 700; padding: 14px 26px; border-radius: 13px;
+    border: 1px solid rgba(255, 190, 11, 0.5); background: rgba(255, 190, 11, 0.12); color: #ffbe0b; cursor: pointer; transition: 0.2s;
+  }
+  .btn-sec:hover { background: rgba(255, 190, 11, 0.24); transform: scale(1.04); }
+
+  /* Hangar */
+  .hangar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; width: 100%; max-width: 780px; margin-bottom: 22px; max-height: 55vh; overflow-y: auto; padding: 4px; }
+  .skin-card { background: rgba(16, 24, 48, 0.9); border: 2px solid rgba(255, 255, 255, 0.12); border-radius: 14px; padding: 14px; cursor: pointer; transition: 0.2s; }
+  .skin-card:hover { transform: translateY(-2px); }
+  .skin-card.equipped { border-color: #00f0ff; background: rgba(0, 240, 255, 0.14); }
+  .skin-preview { width: 28px; height: 28px; border-radius: 50%; margin: 0 auto 8px; }
+
+  /* Missions */
+  .mission-item {
+    background: rgba(16, 24, 48, 0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+    padding: 14px; margin-bottom: 10px; width: 100%; max-width: 500px; text-align: left; display: flex; justify-content: space-between; align-items: center;
+  }
+  .mission-reward { font-family: 'Orbitron'; color: #ffbe0b; font-weight: 800; font-size: 16px; }
+
+  .version-tag { position: fixed; bottom: 10px; right: 14px; font-family: 'Orbitron'; font-size: 11px; color: rgba(148, 163, 184, 0.55); z-index: 25; pointer-events: none; }
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px);
+    background: linear-gradient(90deg, #7209b7, #f72585); border: 1px solid #ffbe0b;
+    padding: 10px 22px; border-radius: 999px; font-family: 'Orbitron'; font-size: 13px; font-weight: 700;
+    box-shadow: 0 0 22px rgba(247, 37, 133, 0.65); z-index: 30; transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); pointer-events: none; text-align: center;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-left">
+    <div class="pill">ОЧКИ: <span id="hudScore" class="cyan">0</span></div>
+    <div class="pill gold" id="pillCombo">×<span id="hudCombo">1.0</span></div>
+    <div class="pill" id="hudHearts">❤️❤️❤️</div>
+    <div class="pill">🎖 <span id="hudMedals">0 / 5</span></div>
+    <div class="pill pink hidden" id="hudThreatPill">УГРОЗА: <span id="hudThreat">1.00x</span></div>
+  </div>
+  <div class="hud-right">
+    <div class="pill gold">🪙 <span id="hudCoins">0</span></div>
+    <button class="icon-btn" id="btnSound">🔊</button>
+    <button class="icon-btn" id="btnPause">⏸</button>
+  </div>
+</div>
+
+<div id="buffBar"></div>
+<div id="bossBar">
+  <div class="boss-name" id="bossName">БОСС: РАЗРУШИТЕЛЬ</div>
+  <div class="boss-hp-bg"><div class="boss-hp-fill" id="bossHp"></div></div>
+</div>
+<div id="dashBar"><div id="dashFill"></div></div>
+
+<!-- Главное меню -->
+<div class="overlay" id="menuScreen">
+  <div class="logo">DEXEGAME v0.10</div>
+  <div class="sub">Неоновый прорыв • Боссы • Миссии</div>
+
+  <div class="modes">
+    <div class="mode-card active" data-mode="easy">
+      <div class="mode-title">🟢 ЛЁГКИЙ</div>
+      <div class="mode-info">5 медалей • Очки ×1</div>
+      <div class="mode-rec">Рекорд: <span id="rec-easy">0</span></div>
+    </div>
+    <div class="mode-card" data-mode="medium">
+      <div class="mode-title">🟡 СРЕДНИЙ</div>
+      <div class="mode-info">10 медалей • Очки ×1.5</div>
+      <div class="mode-rec">Рекорд: <span id="rec-medium">0</span></div>
+    </div>
+    <div class="mode-card" data-mode="hard">
+      <div class="mode-title">🔴 СЛОЖНЫЙ</div>
+      <div class="mode-info">15 медалей • Очки ×2.5</div>
+      <div class="mode-rec">Рекорд: <span id="rec-hard">0</span></div>
+    </div>
+    <div class="mode-card" data-mode="endless">
+      <div class="mode-title">♾️ БЕСКОНЕЧНЫЙ</div>
+      <div class="mode-info">Босс каждые 10 медалей</div>
+      <div class="mode-rec">Рекорд: <span id="rec-endless">0</span></div>
+    </div>
+  </div>
+
+  <div class="btn-row" style="margin-bottom: 12px;">
+    <button class="btn-main" id="btnStart">▶ ИГРАТЬ</button>
+    <button class="btn-sec" id="btnDaily">🎁 БОНУС</button>
+  </div>
+  <div class="btn-row">
+    <button class="btn-sec" id="btnOpenHangar" style="font-size: 13px; padding: 10px 20px;">🚀 АНГАР (<span id="menuCoins">0</span> 🪙)</button>
+    <button class="btn-sec" id="btnOpenMissions" style="font-size: 13px; padding: 10px 20px; border-color: #00f0ff; color: #00f0ff; background: rgba(0, 240, 255, 0.12);">📋 КОНТРАКТЫ</button>
+  </div>
+</div>
+
+<!-- Ангар -->
+<div class="overlay hidden" id="hangarScreen">
+  <div class="logo" style="font-size: 38px;">АНГАР</div>
+  <div class="sub">Баланс: <span id="hangarCoins" class="gold">0</span> 🪙</div>
+  <div class="hangar-grid" id="skinsList"></div>
+  <button class="btn-main" id="btnCloseHangar">НАЗАД</button>
+</div>
+
+<!-- Контракты (Миссии) -->
+<div class="overlay hidden" id="missionsScreen">
+  <div class="logo" style="font-size: 38px;">КОНТРАКТЫ</div>
+  <div class="sub">Выполняй задания, получай монеты</div>
+  <div id="missionsList" style="width: 100%; max-width: 500px; margin-bottom: 20px; max-height: 50vh; overflow-y: auto;"></div>
+  <button class="btn-main" id="btnCloseMissions">НАЗАД</button>
+</div>
+
+<!-- Пауза -->
+<div class="overlay hidden" id="pauseScreen">
+  <div class="logo" style="font-size: 44px;">ПАУЗА</div>
+  <div class="btn-row" style="margin-top: 20px;">
+    <button class="btn-main" id="btnResume">▶ ПРОДОЛЖИТЬ</button>
+    <button class="btn-sec" id="btnPauseMenu">В МЕНЮ</button>
+  </div>
+</div>
+
+<!-- Финал -->
+<div class="overlay hidden" id="overScreen">
+  <div class="logo" id="overTitle" style="font-size: 42px;">ИГРА ОКОНЧЕНА</div>
+  <div class="sub" id="overRank" style="color: #00f0ff; font-weight: 700;">Звание: Кадет</div>
+  <div id="overRecord" class="hidden" style="color: #ffbe0b; font-family: 'Orbitron'; font-size: 18px; margin-bottom: 10px;">🏆 НОВЫЙ РЕКОРД!</div>
+  <div style="font-family: 'Orbitron'; font-size: 24px; margin-bottom: 6px;">Счёт: <span id="overScore" class="cyan">0</span></div>
+  <div style="font-size: 14px; color: #ffbe0b; margin-bottom: 22px;">Награда: +<span id="overEarned">0</span> 🪙</div>
+  <div class="btn-row">
+    <button class="btn-main" id="btnRetry">ЕЩЁ РАЗ</button>
+    <button class="btn-sec" id="btnOverMenu">В МЕНЮ</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div class="version-tag">DEXEGAME v0.10</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W = canvas.width = window.innerWidth;
+let H = canvas.height = window.innerHeight;
+
+window.addEventListener('resize', () => {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+});
+
+// ===== СОХРАНЕНИЕ =====
+const SAVE_KEY = 'dexegame_v010_save';
+let save = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') || {
+  coins: 0,
+  records: { easy: 0, medium: 0, hard: 0, endless: 0 },
+  ownedSkins: ['cyan'],
+  equippedSkin: 'cyan',
+  soundOn: true,
+  lastDaily: 0,
+  missions: {
+    m1: { prog: 0, done: false, target: 20, type: 'medals', reward: 10 },
+    m2: { prog: 0, done: false, target: 5,  type: 'risk',   reward: 15 },
+    m3: { prog: 0, done: false, target: 3,  type: 'kills',  reward: 25 }
+  }
+};
+
+function persist() {
+  localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  updateCoinsUI();
+  updateRecordsUI();
+}
+
+const SKINS = [
+  { id: 'cyan',   name: 'Неон-Старт',    price: 0,   primary: '#f8fafc', glow: '#00f0ff', shape: 'dart' },
+  { id: 'gold',   name: 'Солнечный Луч', price: 50,  primary: '#fef08a', glow: '#ffbe0b', shape: 'dart' },
+  { id: 'pink',   name: 'Кибер-Фантом',  price: 120, primary: '#fbcfe8', glow: '#f72585', shape: 'wing' },
+  { id: 'emerald',name: 'Изумруд',       price: 200, primary: '#a7f3d0', glow: '#10b981', shape: 'wing' },
+  { id: 'violet', name: 'Пустотный Клык',price: 320, primary: '#ddd6fe', glow: '#8b5cf6', shape: 'arrow' },
+  { id: 'omega',  name: 'Омега Прайм',   price: 450, primary: '#ffffff', glow: '#ff0055', shape: 'arrow' }
+];
+
+const MODES = {
+  easy:    { target: 5,        mult: 1.0, spawn: 44, minSpd: 3.2, maxSpd: 5.6, endless: false },
+  medium:  { target: 10,       mult: 1.5, spawn: 30, minSpd: 4.6, maxSpd: 7.8, endless: false },
+  hard:    { target: 15,       mult: 2.5, spawn: 20, minSpd: 6.2, maxSpd: 10.2,endless: false },
+  endless: { target: Infinity, mult: 1.8, spawn: 34, minSpd: 4.2, maxSpd: 7.2, endless: true }
+};
+
+let currentMode = 'easy';
+
+function updateCoinsUI() {
+  document.getElementById('hudCoins').textContent = save.coins;
+  document.getElementById('menuCoins').textContent = save.coins;
+  document.getElementById('hangarCoins').textContent = save.coins;
+}
+
+function updateRecordsUI() {
+  for (const k of ['easy', 'medium', 'hard', 'endless']) {
+    const el = document.getElementById('rec-' + k);
+    if (el) el.textContent = Math.floor(save.records[k] || 0);
+  }
+}
+
+document.querySelectorAll('.mode-card').forEach(card => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('active'));
+    card.classList.add('active');
+    currentMode = card.dataset.mode;
+    playSfx(520, 'sine', 0.06, 0.06);
+  });
+});
+
+function updateMissionProgress(type, amount = 1) {
+  let changed = false;
+  for (let key in save.missions) {
+    const m = save.missions[key];
+    if (!m.done && m.type === type) {
+      m.prog += amount;
+      if (m.prog >= m.target) {
+        m.prog = m.target;
+        m.done = true;
+        save.coins += m.reward;
+        playSfx(1000, 'sine', 0.3, 0.15);
+        showToast(`Контракт выполнен! +${m.reward} 🪙`);
+      }
+      changed = true;
+    }
+  }
+  if (changed) persist();
+}
+
+function renderMissions() {
+  const list = document.getElementById('missionsList');
+  list.innerHTML = '';
+  const titles = {
+    medals: 'Собрать 20 медалей',
+    risk: 'Совершить 5 риск-пролетов',
+    kills: 'Уничтожить 3 босса'
+  };
+
+  for (let key in save.missions) {
+    const m = save.missions[key];
+    const pct = Math.min(100, (m.prog / m.target) * 100);
+    list.innerHTML += `
+      <div class="mission-item">
+        <div style="flex: 1; padding-right: 15px;">
+          <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">${titles[m.type]}</div>
+          <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+            <div style="height: 100%; width: ${pct}%; background: ${m.done ? '#10b981' : '#00f0ff'}; transition: width 0.2s;"></div>
+          </div>
+          <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">Прогресс: ${m.prog} / ${m.target}</div>
+        </div>
+        <div class="mission-reward">${m.done ? '✓' : '+' + m.reward + ' 🪙'}</div>
+      </div>
+    `;
+  }
+}
+
+document.getElementById('btnOpenMissions').addEventListener('click', () => {
+  renderMissions();
+  document.getElementById('menuScreen').classList.add('hidden');
+  document.getElementById('missionsScreen').classList.remove('hidden');
+});
+document.getElementById('btnCloseMissions').addEventListener('click', () => {
+  document.getElementById('missionsScreen').classList.add('hidden');
+  document.getElementById('menuScreen').classList.remove('hidden');
+});
+
+document.getElementById('btnDaily').addEventListener('click', () => {
+  const now = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+  if (now - save.lastDaily > dayMs) {
+    save.lastDaily = now;
+    save.coins += 15;
+    persist();
+    playSfx(1200, 'triangle', 0.2, 0.2);
+    setTimeout(() => playSfx(1600, 'triangle', 0.4, 0.2), 100);
+    showToast('🎁 Ежедневный бонус: +15 🪙');
+  } else {
+    const left = dayMs - (now - save.lastDaily);
+    const hours = Math.ceil(left / (1000 * 60 * 60));
+    playSfx(160, 'sawtooth', 0.18, 0.12);
+    showToast(`Следующий бонус через ${hours} ч.`);
+  }
+});
+
+function renderHangar() {
+  const list = document.getElementById('skinsList');
+  list.innerHTML = '';
+  SKINS.forEach(skin => {
+    const owned = save.ownedSkins.includes(skin.id);
+    const eq = save.equippedSkin === skin.id;
+    const card = document.createElement('div');
+    card.className = 'skin-card' + (eq ? ' equipped' : '');
+    card.innerHTML = `
+      <div class="skin-preview" style="background:${skin.primary}; box-shadow: 0 0 16px ${skin.glow}; border: 2px solid ${skin.glow}"></div>
+      <div style="font-family:'Orbitron'; font-size:13px; font-weight:700; margin-bottom:6px;">${skin.name}</div>
+      <div style="font-size:12px; color:${eq ? '#00f0ff' : (owned ? '#94a3b8' : '#ffbe0b')}; font-weight:700;">
+        ${eq ? '✓ ВЫБРАН' : (owned ? 'НАЖМИТЕ ДЛЯ ВЫБОРА' : skin.price + ' 🪙')}
+      </div>
+    `;
+    card.addEventListener('click', () => {
+      if (owned) {
+        save.equippedSkin = skin.id;
+        persist();
+        renderHangar();
+        playSfx(700, 'triangle', 0.12, 0.1);
+      } else if (save.coins >= skin.price) {
+        save.coins -= skin.price;
+        save.ownedSkins.push(skin.id);
+        save.equippedSkin = skin.id;
+        playSfx(780, 'triangle', 0.25, 0.16);
+        persist();
+        renderHangar();
+      } else {
+        playSfx(160, 'sawtooth', 0.18, 0.12);
+        showToast('Недостаточно монет!');
+      }
+    });
+    list.appendChild(card);
+  });
+}
+
+document.getElementById('btnOpenHangar').addEventListener('click', () => {
+  renderHangar();
+  document.getElementById('menuScreen').classList.add('hidden');
+  document.getElementById('hangarScreen').classList.remove('hidden');
+  playSfx(600, 'sine', 0.08, 0.08);
+});
+document.getElementById('btnCloseHangar').addEventListener('click', () => {
+  document.getElementById('hangarScreen').classList.add('hidden');
+  document.getElementById('menuScreen').classList.remove('hidden');
+});
+
+let soundOn = save.soundOn !== false;
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playSfx(freq, type = 'sine', dur = 0.15, vol = 0.1) {
+  if (!soundOn) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + dur);
+}
+
+const btnSound = document.getElementById('btnSound');
+btnSound.textContent = soundOn ? '🔊' : '🔇';
+btnSound.addEventListener('click', () => {
+  soundOn = !soundOn;
+  save.soundOn = soundOn;
+  persist();
+  btnSound.textContent = soundOn ? '🔊' : '🔇';
+});
+
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ===== ИГРОВЫЕ ПЕРЕМЕННЫЕ =====
+let state = 'menu';
+let score = 0;
+let combo = 1.0;
+let lives = 3;
+let maxLives = 3;
+let medals = 0;
+let frame = 0;
+let threat = 1.0;
+let shake = 0;
+let boss = null; // Исправлено: инициализация
+
+const player = {
+  x: W / 2, y: H * 0.8, r: 17,
+  invuln: 0, trail: [], tilt: 0,
+  dashCd: 0, dashMax: 90, dashActive: 0
+};
+const buffs = { shield: 0, magnet: 0, slow: 0 };
+const keys = {};
+let pointer = null;
+let lastPointer = 0;
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyP' && (state === 'playing' || state === 'paused')) togglePause();
+  if (e.code === 'Space' && state === 'playing') tryDash();
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+canvas.addEventListener('pointermove', e => {
+  if (state === 'playing') pointer = { x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener('pointerdown', e => {
+  if (state !== 'playing') return;
+  const now = performance.now();
+  if (now - lastPointer < 300) tryDash();
+  lastPointer = now;
+  pointer = { x: e.clientX, y: e.clientY };
+  if (!secret.active && Math.hypot(e.clientX - secret.x, e.clientY - secret.y) < secret.r + 24) {
+    activateSecret();
+  }
+});
+canvas.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (state === 'playing') tryDash();
+});
+
+const stars = Array.from({ length: 160 }, () => ({
+  x: Math.random() * W, y: Math.random() * H, z: Math.random() * 2.4 + 0.4,
+  a: Math.random() * 0.7 + 0.25, layer: Math.floor(Math.random() * 3)
+}));
+
+let comets = [];
+const secret = { x: W * 0.2, y: H * 0.25, r: 30, rot: 0, active: false, respawnTimer: 0 };
+
+function resetSecretPos() {
+  secret.x = W * (0.15 + Math.random() * 0.7);
+  secret.y = H * (0.18 + Math.random() * 0.45);
+  secret.active = false;
+}
+
+function activateSecret() {
+  if (secret.active) return;
+  secret.active = true;
+  secret.respawnTimer = 2400;
+  const bonus = Math.round(600 * threat);
+  score += bonus;
+  combo = Math.min(10, +(combo + 1.0).toFixed(1));
+  addFloat(secret.x, secret.y, `СЕКРЕТ +${bonus}!`, '#f72585');
+  addParticles(secret.x, secret.y, '#f72585', 30);
+  playSfx(523, 'triangle', 0.14, 0.18);
+  setTimeout(() => playSfx(784, 'triangle', 0.18, 0.18), 110);
+  setTimeout(() => playSfx(1046, 'sine', 0.35, 0.2), 220);
+  showToast(`👾 СЕКРЕТКА! +${bonus} ОЧКОВ`);
+}
+
+let asteroids = [];
+let items = [];
+let particles = [];
+let floats = [];
+let bossProjectiles = [];
+
+function addFloat(x, y, text, color = '#00f0ff') {
+  floats.push({ x, y, text, color, life: 52 });
+}
+
+function addParticles(x, y, color, count = 14, speed = 1) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = (Math.random() * 4 + 1) * speed;
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 28 + Math.random() * 18, maxLife: 46, color });
+  }
+}
+
+function tryDash() {
+  if (player.dashCd > 0 || player.dashActive > 0) return;
+  player.dashActive = 14;
+  player.dashCd = player.dashMax;
+  player.invuln = Math.max(player.invuln, 18);
+  addParticles(player.x, player.y, '#00f0ff', 14, 1.4);
+  playSfx(900, 'sawtooth', 0.12, 0.1);
+}
+
+function startGame() {
+  const cfg = MODES[currentMode];
+  state = 'playing';
+  score = 0; combo = 1.0; lives = 3; maxLives = cfg.endless ? 5 : 3;
+  medals = 0; frame = 0; threat = 1.0; shake = 0;
+  buffs.shield = 0; buffs.magnet = 0; buffs.slow = 0;
+  player.dashCd = 0; player.dashActive = 0;
+  asteroids = []; items = []; particles = []; floats = []; bossProjectiles = [];
+  boss = null;
+  document.getElementById('bossBar').classList.remove('active');
+  
+  player.x = W / 2; player.y = H * 0.8; player.invuln = 60; player.trail = []; player.tilt = 0;
+  pointer = null;
+  resetSecretPos();
+
+  document.getElementById('hudThreatPill').classList.toggle('hidden', !cfg.endless);
+  document.getElementById('menuScreen').classList.add('hidden');
+  document.getElementById('overScreen').classList.add('hidden');
+  document.getElementById('pauseScreen').classList.add('hidden');
+  document.getElementById('dashBar').classList.add('active');
+  updateHud();
+}
+
+function togglePause() {
+  if (state === 'playing') {
+    state = 'paused';
+    document.getElementById('pauseScreen').classList.remove('hidden');
+  } else if (state === 'paused') {
+    state = 'playing';
+    document.getElementById('pauseScreen').classList.add('hidden');
+  }
+}
+
+document.getElementById('btnStart').addEventListener('click', startGame);
+document.getElementById('btnRetry').addEventListener('click', startGame);
+document.getElementById('btnPause').addEventListener('click', togglePause);
+document.getElementById('btnResume').addEventListener('click', togglePause);
+document.getElementById('btnPauseMenu').addEventListener('click', () => { state = 'menu'; document.getElementById('pauseScreen').classList.add('hidden'); document.getElementById('menuScreen').classList.remove('hidden'); document.getElementById('dashBar').classList.remove('active'); });
+document.getElementById('btnOverMenu').addEventListener('click', () => { state = 'menu'; document.getElementById('overScreen').classList.add('hidden'); document.getElementById('menuScreen').classList.remove('hidden'); document.getElementById('dashBar').classList.remove('active'); });
+
+let lastScoreShown = 0, lastComboShown = 1;
+
+function updateHud() {
+  const cfg = MODES[currentMode];
+  if (Math.floor(score) !== lastScoreShown) { document.getElementById('hudScore').textContent = Math.floor(score); lastScoreShown = Math.floor(score); }
+  if (combo.toFixed(1) !== lastComboShown.toFixed(1)) { document.getElementById('hudCombo').textContent = combo.toFixed(1); lastComboShown = combo; }
+  document.getElementById('hudHearts').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, maxLives - lives));
+  document.getElementById('hudMedals').textContent = cfg.endless ? `${medals} / ∞` : `${medals} / ${cfg.target}`;
+  if (cfg.endless) document.getElementById('hudThreat').textContent = threat.toFixed(2) + 'x';
+
+  const bar = document.getElementById('buffBar');
+  let html = '';
+  const list = [
+    { key: 'shield', label: '🛡️ ЩИТ', max: 480, color: '#00f0ff' },
+    { key: 'magnet', label: '🧲 МАГНИТ', max: 540, color: '#ffbe0b' },
+    { key: 'slow',   label: '⏳ ЗАМЕДЛЕНИЕ', max: 420, color: '#a855f7' }
+  ];
+  list.forEach(b => {
+    if (buffs[b.key] > 0) {
+      const pct = Math.max(0, Math.min(100, (buffs[b.key] / b.max) * 100));
+      html += `<div class="buff-item" style="border-color:${b.color}"><span>${b.label}</span><div class="buff-progress"><div class="buff-fill" style="width:${pct}%; background:${b.color}"></div></div></div>`;
+    }
+  });
+  bar.innerHTML = html;
+
+  const dashFill = document.getElementById('dashFill');
+  if (player.dashCd > 0) { dashFill.style.width = ((1 - player.dashCd / player.dashMax) * 100) + '%'; dashFill.style.background = '#3a86ff'; }
+  else { dashFill.style.width = '100%'; dashFill.style.background = 'linear-gradient(90deg, #00f0ff, #3a86ff)'; }
+}
+
+function getRank(pts) {
+  if (pts >= 12000) return '👑 БОЖЕСТВО DEXEGAME';
+  if (pts >= 7000) return '🔥 ЛЕГЕНДА ГАЛАКТИКИ';
+  if (pts >= 3500) return '🚀 АС УКЛОНЕНИЯ';
+  if (pts >= 1500) return '⭐ РЕЙНДЖЕР';
+  return '🔰 КАДЕТ';
+}
+
+function finishGame(win = false) {
+  state = 'gameover';
+  const finalPts = Math.floor(score);
+  const isRec = finalPts > (save.records[currentMode] || 0);
+  if (isRec) save.records[currentMode] = finalPts;
+
+  const earned = Math.max(0, Math.floor(finalPts / 800) + (win ? 2 : 0));
+  save.coins += earned;
+  persist();
+
+  document.getElementById('overTitle').textContent = win ? 'МИССИЯ ВЫПОЛНЕНА!' : 'ИГРА ОКОНЧЕНА';
+  document.getElementById('overRank').textContent = 'Звание: ' + getRank(finalPts);
+  document.getElementById('overScore').textContent = finalPts;
+  document.getElementById('overEarned').textContent = earned;
+  document.getElementById('overRecord').classList.toggle('hidden', !isRec);
+  document.getElementById('overScreen').classList.remove('hidden');
+  document.getElementById('dashBar').classList.remove('active');
+  document.getElementById('bossBar').classList.remove('active');
+}
+
+function update() {
+  if (state !== 'playing') return;
+  frame++;
+  const cfg = MODES[currentMode];
+
+  if (cfg.endless) threat = 1 + (frame / 1800) + (medals * 0.045);
+  if (buffs.shield > 0) buffs.shield--;
+  if (buffs.magnet > 0) buffs.magnet--;
+  if (buffs.slow > 0) buffs.slow--;
+  if (player.dashCd > 0) player.dashCd--;
+  if (player.dashActive > 0) player.dashActive--;
+
+  const timeScale = buffs.slow > 0 ? 0.52 : 1.0;
+  score += 0.12 * combo * cfg.mult * (cfg.endless ? Math.sqrt(threat) : 1);
+
+  const spd = player.dashActive > 0 ? 22 : 8.0;
+  let moved = false;
+  if (keys['ArrowLeft'] || keys['KeyA'])  { player.x -= spd; pointer = null; moved = true; player.tilt -= 0.25; }
+  if (keys['ArrowRight'] || keys['KeyD']) { player.x += spd; pointer = null; moved = true; player.tilt += 0.25; }
+  if (keys['ArrowUp'] || keys['KeyW'])    { player.y -= spd; pointer = null; }
+  if (keys['ArrowDown'] || keys['KeyS'])  { player.y += spd; pointer = null; }
+
+  if (pointer && !moved) {
+    const dx = pointer.x - player.x;
+    player.x += dx * 0.18; player.y += (pointer.y - player.y) * 0.18;
+    player.tilt += Math.sign(dx) * Math.min(0.15, Math.abs(dx) * 0.01);
+  }
+
+  player.tilt *= 0.85; player.tilt = Math.max(-0.4, Math.min(0.4, player.tilt));
+  player.x = Math.max(player.r, Math.min(W - player.r, player.x));
+  player.y = Math.max(player.r, Math.min(H - player.r, player.y));
+  if (player.invuln > 0) player.invuln--;
+
+  player.trail.push({ x: player.x, y: player.y + 12 }); if (player.trail.length > 14) player.trail.shift();
+
+  if (!secret.active && Math.hypot(player.x - secret.x, player.y - secret.y) < player.r + secret.r) activateSecret();
+
+  if (Math.random() < 0.012) comets.push({ x: Math.random() * W, y: -20, vx: -3 - Math.random() * 3, vy: 6 + Math.random() * 5, len: 45 + Math.random() * 40 });
+  for (let i = comets.length - 1; i >= 0; i--) {
+    comets[i].x += comets[i].vx; comets[i].y += comets[i].vy;
+    if (comets[i].y > H + 80) comets.splice(i, 1);
+  }
+
+  // === СПАВН БОССА ===
+  if (cfg.endless && medals > 0 && medals % 10 === 0 && !boss && (!boss || boss.spawnedFor !== medals)) {
+    boss = { 
+      x: W/2, y: -100, r: 60, 
+      hp: 100, maxHp: 100, 
+      vy: 1, vx: 2, 
+      phase: 'enter', 
+      spawnedFor: medals,
+      shootTimer: 0
+    };
+    document.getElementById('bossBar').classList.add('active');
+    document.getElementById('bossHp').style.width = '100%';
+    playSfx(100, 'sawtooth', 0.5, 0.3);
+    showToast('⚠️ ВНИМАНИЕ! БОСС!');
+  }
+
+  // === ЛОГИКА БОССА ===
+  if (boss) {
+    if (boss.phase === 'enter') {
+      boss.y += boss.vy;
+      if (boss.y >= 120) { boss.y = 120; boss.phase = 'fight'; }
+    } else if (boss.phase === 'fight') {
+      boss.x += boss.vx * timeScale;
+      if (boss.x < boss.r || boss.x > W - boss.r) boss.vx *= -1;
+
+      boss.shootTimer--;
+      if (boss.shootTimer <= 0) {
+        boss.shootTimer = Math.max(20, 60 - (threat*10));
+        const angles = [Math.PI/2 - 0.2, Math.PI/2, Math.PI/2 + 0.2];
+        angles.forEach(ang => {
+          bossProjectiles.push({
+            x: boss.x, y: boss.y + boss.r * 0.5,
+            vx: Math.cos(ang) * 4, vy: Math.sin(ang) * 4,
+            r: 8
+          });
+        });
+      }
+
+      if (Math.hypot(player.x - boss.x, player.y - boss.y) < player.r + boss.r) {
+        if (player.dashActive > 0) {
+          boss.hp -= 25;
+          player.dashActive = 0;
+          player.invuln = 30;
+          shake = 20;
+          addParticles(boss.x, boss.y, '#f72585', 30, 1.5);
+          playSfx(200, 'square', 0.2, 0.2);
+          if (boss.hp <= 0) {
+            boss.phase = 'dying';
+            boss.deathTimer = 60;
+            shake = 30;
+            score += 2000 * cfg.mult;
+            addParticles(boss.x, boss.y, '#ffbe0b', 80, 2);
+            updateMissionProgress('kills', 1);
+            setTimeout(() => { document.getElementById('bossBar').classList.remove('active'); }, 2000);
+          }
+        } else if (player.invuln === 0) {
+          lives--; player.invuln = 75; shake = 15;
+          addParticles(player.x, player.y, '#f72585', 20);
+          playSfx(135, 'sawtooth', 0.3, 0.18);
+          if (lives <= 0) { finishGame(false); return; }
+        }
+      }
+
+      document.getElementById('bossHp').style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + '%';
+
+    } else if (boss.phase === 'dying') {
+      boss.deathTimer--;
+      if (boss.deathTimer <= 0) boss = null;
+    }
+  }
+
+  // Снаряды босса
+  for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+    const bp = bossProjectiles[i];
+    bp.x += bp.vx * timeScale; bp.y += bp.vy * timeScale;
+    if (Math.hypot(player.x - bp.x, player.y - bp.y) < player.r + bp.r) {
+      if (player.invuln === 0 && buffs.shield === 0) {
+        lives--; player.invuln = 75; shake = 10;
+        playSfx(135, 'sawtooth', 0.2, 0.15);
+        if (lives <= 0) { finishGame(false); return; }
+      }
+      bossProjectiles.splice(i, 1);
+      continue;
+    }
+    if (bp.y > H || bp.x < 0 || bp.x > W) bossProjectiles.splice(i, 1);
+  }
+
+  // === СПАВН АСТЕРОИДОВ ===
+  const spawnInterval = Math.max(10, Math.round(cfg.spawn / (cfg.endless ? Math.min(2.6, threat) : 1)));
+  if (!boss && frame % spawnInterval === 0) {
+    const elite = cfg.endless && Math.random() < Math.min(0.4, (threat - 1) * 0.25);
+    const kamikaze = cfg.endless && Math.random() < Math.min(0.25, (threat - 1) * 0.15);
+    const r = (15 + Math.random() * 22) * (elite ? 0.9 : 1);
+    const spdMult = cfg.endless ? Math.min(2.2, 1 + (threat - 1) * 0.45) : 1;
+    const ast = {
+      x: Math.random() * (W - r * 2) + r, y: -r - 15, r,
+      vy: (cfg.minSpd + Math.random() * (cfg.maxSpd - cfg.minSpd)) * spdMult,
+      vx: (Math.random() - 0.5) * (elite ? 5.2 : 2.2),
+      rot: Math.random() * Math.PI * 2, vRot: (Math.random() - 0.5) * 0.08, elite, kamikaze, near: false
+    };
+    if (kamikaze) { ast.vx = (player.x - ast.x) * 0.012; ast.vRot = 0.15; }
+    asteroids.push(ast);
+  }
+
+  // === СПАВН МЕДАЛЕЙ ===
+  if (frame % 125 === 0) items.push({ type: 'medal', x: Math.random() * (W - 60) + 30, y: -25, r: 15, vy: 3.5, crit: Math.random() < 0.15 });
+  if (frame % 420 === 0) {
+    const types = ['shield', 'magnet', 'slow'];
+    const t = types[Math.floor(Math.random() * types.length)];
+    items.push({ type: t, x: Math.random() * (W - 60) + 30, y: -25, r: 16, vy: 3.1 });
+  }
+
+  // === ОБНОВЛЕНИЕ АСТЕРОИДОВ ===
+  for (let i = asteroids.length - 1; i >= 0; i--) {
+    const a = asteroids[i];
+    if (a.kamikaze) { a.vx += (player.x - a.x) * 0.0008; a.vx = Math.max(-3, Math.min(3, a.vx)); }
+    a.x += a.vx * timeScale; a.y += a.vy * timeScale; a.rot += a.vRot * timeScale;
+    if ((a.elite || a.kamikaze) && (a.x < a.r || a.x > W - a.r)) a.vx *= -1;
+
+    const d = Math.hypot(player.x - a.x, player.y - a.y);
+
+    if (!a.near && d < player.r + a.r + 36 && d > player.r + a.r) {
+      a.near = true;
+      updateMissionProgress('risk', 1);
+      const mult = (a.elite ? 1.6 : (a.kamikaze ? 1.4 : 1));
+      const bonus = Math.round(45 * mult * combo * cfg.mult);
+      score += bonus;
+      combo = Math.min(10, +(combo + 0.15).toFixed(1));
+      addFloat(player.x, player.y - 24, `РИСК! +${bonus}`, '#ffbe0b');
+      playSfx(640, 'sine', 0.08, 0.07);
+    }
+
+    if (d < player.r + a.r - 4) {
+      if (buffs.shield > 0) {
+        const smashPts = Math.round(60 * combo);
+        score += smashPts;
+        addParticles(a.x, a.y, '#00f0ff', 22, 1.2);
+        addFloat(a.x, a.y, `ЩИТ +${smashPts}`, '#00f0ff');
+        playSfx(480, 'triangle', 0.14, 0.12);
+        asteroids.splice(i, 1); continue;
+      } else if (player.invuln === 0) {
+        lives--; combo = 1.0; player.invuln = 75; shake = 15;
+        addParticles(player.x, player.y, '#f72585', 28, 1.2);
+        addFloat(player.x, player.y - 20, 'УДАР!', '#f72585');
+        playSfx(135, 'sawtooth', 0.3, 0.18);
+        asteroids.splice(i, 1);
+        if (lives <= 0) { updateHud(); finishGame(false); return; }
+        continue;
+      }
+    }
+    if (a.y > H + a.r + 30) asteroids.splice(i, 1);
+  }
+
+  // === ОБНОВЛЕНИЕ МЕДАЛЕЙ/БАФФОВ ===
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    it.y += it.vy * timeScale;
+
+    if (it.type === 'medal' && buffs.magnet > 0) {
+      const dx = player.x - it.x, dy = player.y - it.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 320 && dist > 1) { it.x += (dx / dist) * 7.5; it.y += (dy / dist) * 7.5; }
+    }
+
+    if (Math.hypot(player.x - it.x, player.y - it.y) < player.r + it.r) {
+      if (it.type === 'medal') {
+        medals++;
+        updateMissionProgress('medals', 1);
+        combo = Math.min(10, +(combo + 0.35).toFixed(1));
+        const critMult = it.crit ? 2 : 1;
+        const pts = Math.round(150 * combo * cfg.mult * critMult);
+        score += pts;
+        addParticles(it.x, it.y, it.crit ? '#f72585' : '#ffbe0b', it.crit ? 26 : 16, it.crit ? 1.3 : 1);
+        addFloat(it.x, it.y, it.crit ? `КРИТ! +${pts}` : `МЕДАЛЬ +${pts}`, it.crit ? '#f72585' : '#00f0ff');
+        playSfx(it.crit ? 1100 : 880, 'sine', it.crit ? 0.22 : 0.16, 0.13);
+
+        if (cfg.endless && medals % 10 === 0 && lives < maxLives) { lives++; addFloat(player.x, player.y - 36, '+1 ❤️ БОНУС!', '#10b981'); }
+        items.splice(i, 1);
+        if (!cfg.endless && medals >= cfg.target) { score += 300 * cfg.mult; updateHud(); finishGame(true); return; }
+        continue;
+      } else {
+        if (it.type === 'shield') { buffs.shield = 480; addFloat(it.x, it.y, 'ЭНЕРГОЩИТ!', '#00f0ff'); }
+        if (it.type === 'magnet') { buffs.magnet = 540; addFloat(it.x, it.y, 'МАГНИТ МЕДАЛЕЙ!', '#ffbe0b'); }
+        if (it.type === 'slow')   { buffs.slow = 420;   addFloat(it.x, it.y, 'ЗАМЕДЛЕНИЕ!', '#a855f7'); }
+        addParticles(it.x, it.y, '#00f0ff', 16); playSfx(720, 'triangle', 0.2, 0.14);
+        items.splice(i, 1); continue;
+      }
+    }
+    if (it.y > H + 35) items.splice(i, 1);
+  }
+
+  // Частицы
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i]; p.x += p.vx; p.y += p.vy; p.vx *= 0.97; p.vy = p.vy * 0.97 + 0.08; p.life--;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+  for (let i = floats.length - 1; i >= 0; i--) {
+    floats[i].y -= 1.1; floats[i].life--;
+    if (floats[i].life <= 0) floats.splice(i, 1);
+  }
+
+  updateHud();
+}
+
+function drawShip(skin) {
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  ctx.rotate(player.tilt);
+
+  const flameLen = player.dashActive > 0 ? 32 : 18 + Math.random() * 8;
+  ctx.fillStyle = skin.glow;
+  ctx.beginPath(); ctx.moveTo(-6, 13); ctx.lineTo(0, 13 + flameLen); ctx.lineTo(6, 13); ctx.fill();
+
+  ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.7;
+  ctx.beginPath(); ctx.moveTo(-3, 13); ctx.lineTo(0, 13 + flameLen * 0.5); ctx.lineTo(3, 13); ctx.fill();
+  ctx.globalAlpha = 1;
+
+  ctx.shadowColor = skin.glow; ctx.shadowBlur = 18;
+  ctx.fillStyle = skin.primary;
+
+  ctx.beginPath();
+  if (skin.shape === 'wing') {
+    ctx.moveTo(0, -22); ctx.lineTo(20, 14); ctx.lineTo(8, 10); ctx.lineTo(0, 17); ctx.lineTo(-8, 10); ctx.lineTo(-20, 14);
+  } else if (skin.shape === 'arrow') {
+    ctx.moveTo(0, -24); ctx.lineTo(15, 18); ctx.lineTo(0, 8); ctx.lineTo(-15, 18);
+  } else {
+    ctx.moveTo(0, -21); ctx.lineTo(16, 15); ctx.lineTo(0, 10); ctx.lineTo(-16, 15);
+  }
+  ctx.closePath(); ctx.fill();
+
+  ctx.shadowBlur = 0; ctx.fillStyle = skin.glow;
+  ctx.beginPath(); ctx.arc(0, -2, 4.5, 0, Math.PI * 2); ctx.fill();
+
+  if (buffs.shield > 0) {
+    const pulse = 1 + Math.sin(frame * 0.15) * 0.06;
+    ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 2.5; ctx.shadowColor = '#00f0ff'; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(0, 0, (player.r + 10) * pulse, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0;
+  }
+  ctx.restore();
+}
+
+function drawBoss() {
+  if (!boss) return;
+  ctx.save();
+  ctx.translate(boss.x, boss.y);
+  
+  if (boss.phase === 'dying') {
+    ctx.globalAlpha = Math.max(0, boss.deathTimer / 60);
+    ctx.scale(1 + (1 - boss.deathTimer/60), 1 + (1 - boss.deathTimer/60));
+  }
+
+  ctx.shadowColor = '#f72585';
+  ctx.shadowBlur = 30;
+  ctx.fillStyle = '#3b0724';
+  ctx.strokeStyle = '#f72585';
+  ctx.lineWidth = 4;
+
+  ctx.beginPath();
+  for (let s = 0; s < 8; s++) {
+    const ang = (s / 8) * Math.PI * 2 + frame * 0.02;
+    const rad = boss.r * (0.8 + (s % 2) * 0.3);
+    if (s === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+    else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+  }
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#ffbe0b';
+  ctx.shadowBlur = 15;
+  ctx.beginPath(); ctx.arc(0, 0, boss.r * 0.3, 0, Math.PI * 2); ctx.fill();
+  
+  ctx.restore();
+}
+
+function draw() {
+  ctx.save();
+  if (shake > 0) {
+    shake--;
+    const s = shake * 0.6;
+    ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
+  }
+
+  const bg = ctx.createRadialGradient(W * 0.5, H * 0.4, 40, W * 0.5, H * 0.5, Math.max(W, H));
+  bg.addColorStop(0, '#0f1838'); bg.addColorStop(0.55, '#060a1c'); bg.addColorStop(1, '#02040a');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  const n1 = ctx.createRadialGradient(W * 0.25, H * 0.3, 10, W * 0.25, H * 0.3, 320);
+  n1.addColorStop(0, 'rgba(114, 9, 183, 0.16)'); n1.addColorStop(1, 'transparent');
+  ctx.fillStyle = n1; ctx.fillRect(0, 0, W, H);
+  const n2 = ctx.createRadialGradient(W * 0.78, H * 0.68, 10, W * 0.78, H * 0.68, 350);
+  n2.addColorStop(0, 'rgba(0, 240, 255, 0.13)'); n2.addColorStop(1, 'transparent');
+  ctx.fillStyle = n2; ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+
+  ctx.save();
+  ctx.font = '900 ' + Math.min(W * 0.12, 135) + 'px Orbitron, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(0, 240, 255, 0.03)'; ctx.strokeStyle = 'rgba(0, 240, 255, 0.075)'; ctx.lineWidth = 2;
+  ctx.fillText('DEXEGAME', W / 2, H / 2); ctx.strokeText('DEXEGAME', W / 2, H / 2);
+  ctx.restore();
+
+  stars.forEach(s => {
+    if (state === 'playing') { s.y += s.z * (buffs.slow > 0 ? 0.45 : 0.85); if (s.y > H) { s.y = 0; s.x = Math.random() * W; } }
+    const layerAlpha = [0.3, 0.55, 0.85][s.layer];
+    ctx.fillStyle = `rgba(255,255,255,${s.a * layerAlpha})`;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.z * 0.55, 0, Math.PI * 2); ctx.fill();
+    if (s.layer === 2 && s.z > 2) { ctx.fillStyle = `rgba(180, 220, 255, ${s.a * 0.5})`; ctx.fillRect(s.x - 0.5, s.y - 1, 1, 2); }
+  });
+
+  comets.forEach(c => {
+    ctx.save();
+    const cg = ctx.createLinearGradient(c.x, c.y, c.x - c.vx * 6, c.y - c.vy * 6);
+    cg.addColorStop(0, 'rgba(0, 240, 255, 0.7)'); cg.addColorStop(1, 'transparent');
+    ctx.strokeStyle = cg; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(c.x - c.vx * 6, c.y - c.vy * 6); ctx.stroke();
+    ctx.restore();
+  });
+
+  secret.rot += 0.012;
+  ctx.save();
+  ctx.translate(secret.x, secret.y); ctx.rotate(secret.rot);
+  const sc = 1 + Math.sin(frame * 0.08) * 0.08;
+  ctx.scale(sc, sc);
+  ctx.globalAlpha = secret.active ? 0.85 : 0.22;
+  ctx.strokeStyle = secret.active ? '#f72585' : '#00f0ff'; ctx.lineWidth = 2;
+  ctx.strokeRect(-16, -16, 32, 32);
+  ctx.rotate(Math.PI / 4);
+  ctx.strokeRect(-16, -16, 32, 32);
+  ctx.fillStyle = '#ffbe0b'; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  bossProjectiles.forEach(bp => {
+    ctx.fillStyle = '#f72585'; ctx.shadowColor = '#f72585'; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(bp.x, bp.y, bp.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+  });
+
+  items.forEach(it => {
+    ctx.save(); ctx.translate(it.x, it.y);
+    if (it.type === 'medal') {
+      const sz = it.crit ? it.r * 1.25 : it.r;
+      if (it.crit) { ctx.shadowColor = '#f72585'; ctx.shadowBlur = 22; ctx.fillStyle = '#f72585'; ctx.beginPath(); ctx.arc(0, 0, sz + 3, 0, Math.PI * 2); ctx.fill(); }
+      ctx.shadowColor = it.crit ? '#f72585' : '#ffbe0b'; ctx.shadowBlur = 16;
+      ctx.fillStyle = it.crit ? '#fff' : '#ffbe0b'; ctx.beginPath(); ctx.arc(0, 0, sz, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0; ctx.fillStyle = '#03050c'; ctx.font = `bold ${it.crit ? 17 : 14}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('★', 0, 1);
+    } else {
+      const map = { shield: { c: '#00f0ff', icon: '🛡' }, magnet: { c: '#ffbe0b', icon: '🧲' }, slow: { c: '#a855f7', icon: '⏳' } }[it.type];
+      ctx.shadowColor = map.c; ctx.shadowBlur = 16;
+      ctx.fillStyle = 'rgba(10, 16, 34, 0.9)'; ctx.strokeStyle = map.c; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, it.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(map.icon, 0, 1);
+    }
+    ctx.restore();
+  });
+
+  asteroids.forEach(a => {
+    ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.rot);
+    const baseColor = a.kamikaze ? '#7a1f3a' : (a.elite ? '#3b0724' : '#1e293b');
+    const strokeColor = a.kamikaze ? '#ffbe0b' : (a.elite ? '#f72585' : '#94a3b8');
+    const g = ctx.createRadialGradient(-a.r * 0.3, -a.r * 0.3, a.r * 0.1, 0, 0, a.r);
+    g.addColorStop(0, a.kamikaze ? '#b93458' : (a.elite ? '#6b1338' : '#3a4a5c'));
+    g.addColorStop(0.65, baseColor); g.addColorStop(1, '#0a0f18');
+    ctx.fillStyle = g; ctx.strokeStyle = strokeColor; ctx.lineWidth = 2;
+    if (a.elite || a.kamikaze) { ctx.shadowColor = strokeColor; ctx.shadowBlur = 12; }
+    ctx.beginPath();
+    for (let s = 0; s < 7; s++) {
+      const ang = (s / 7) * Math.PI * 2; const rad = a.r * (0.84 + (s % 2) * 0.22);
+      if (s === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad); else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.arc(a.r * 0.25, -a.r * 0.2, a.r * 0.22, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-a.r * 0.3, a.r * 0.25, a.r * 0.15, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  });
+
+  drawBoss();
+
+  if (state === 'playing' || state === 'paused') {
+    const skin = SKINS.find(s => s.id === save.equippedSkin) || SKINS[0];
+    player.trail.forEach((pt, idx) => {
+      ctx.fillStyle = skin.glow; ctx.globalAlpha = (idx / player.trail.length) * 0.25;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, (idx / player.trail.length) * 6, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    if (state === 'playing' && Math.random() < 0.6) {
+      particles.push({ x: player.x + (Math.random() - 0.5) * 6, y: player.y + 16, vx: (Math.random() - 0.5) * 1.5, vy: 2 + Math.random() * 2, life: 18, maxLife: 18, color: skin.glow });
+    }
+    if (player.invuln % 8 < 5) drawShip(skin);
+  }
+
+  particles.forEach(p => {
+    ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    const sz = 3 + (p.life / p.maxLife) * 2; ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+    ctx.globalAlpha = 1;
+  });
+
+  floats.forEach(f => {
+    ctx.save(); ctx.globalAlpha = Math.max(0, f.life / 52); ctx.font = 'bold 14px Orbitron, sans-serif';
+    ctx.fillStyle = f.color; ctx.textAlign = 'center'; ctx.fillText(f.text, f.x, f.y); ctx.restore();
+  });
+
+  ctx.restore();
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+updateCoinsUI();
+updateRecordsUI();
+loop();
+</script>
+</body>
+</html>
